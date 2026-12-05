@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ประปาหมู่บ้านออนไลน์</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Tahoma, sans-serif;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: linear-gradient(135deg, #0c4a6e, #1e3a8a, #0f172a);
+      color: #0f172a;
+      padding: 20px;
+    }
+    .card {
+      background: #fff;
+      border-radius: 20px;
+      max-width: 400px;
+      width: 100%;
+      padding: 32px 24px;
+      text-align: center;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.35);
+    }
+    .icon {
+      width: 68px;
+      height: 68px;
+      margin: 0 auto 16px;
+      border-radius: 18px;
+      background: #e0f2fe;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 34px;
+    }
+    .icon.maint { background: #fef3c7; }
+    h1 { font-size: 20px; margin-bottom: 8px; color: #0f172a; }
+    p { font-size: 14px; color: #475569; line-height: 1.6; }
+    .spinner {
+      width: 34px;
+      height: 34px;
+      border: 4px solid #e2e8f0;
+      border-top-color: #0284c7;
+      border-radius: 50%;
+      margin: 20px auto 0;
+      animation: spin 0.8s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .btn {
+      margin-top: 20px;
+      width: 100%;
+      padding: 12px 16px;
+      border: none;
+      border-radius: 12px;
+      background: #0284c7;
+      color: #fff;
+      font-size: 15px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+    .btn:hover { background: #0369a1; }
+    .meta { margin-top: 14px; font-size: 12px; color: #94a3b8; }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <div class="card" id="loadingView">
+    <div class="icon">💧</div>
+    <h1>ประปาหมู่บ้านออนไลน์</h1>
+    <p>กำลังเชื่อมต่อเซิร์ฟเวอร์ล่าสุด กรุณารอสักครู่...</p>
+    <div class="spinner"></div>
+  </div>
+
+  <div class="card hidden" id="maintenanceView">
+    <div class="icon maint">🛠️</div>
+    <h1>ระบบปิดปรับปรุงชั่วคราว</h1>
+    <p>ขณะนี้เซิร์ฟเวอร์ประปาหมู่บ้านยังไม่เปิดให้บริการ หรืออยู่ระหว่างปิดปรับปรุงระบบ กรุณากลับมาใช้งานใหม่อีกครั้งภายหลัง</p>
+    <button class="btn" onclick="connectServer()">🔄 ลองเชื่อมต่อใหม่อีกครั้ง</button>
+    <div class="meta" id="lastUpdated"></div>
+  </div>
+
+  <script>
+    const GIST_API_URL = 'https://api.github.com/gists/5915f5a3f98df6b337a78ce2e445d485';
+
+    function showMaintenance(updatedAt) {
+      document.getElementById('loadingView').classList.add('hidden');
+      document.getElementById('maintenanceView').classList.remove('hidden');
+      if (updatedAt) {
+        const dt = new Date(updatedAt).toLocaleString('th-TH');
+        document.getElementById('lastUpdated').textContent = 'อัปเดตเซิร์ฟเวอร์ล่าสุด: ' + dt;
+      }
+    }
+
+    async function checkHealth(webUrl) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 5000);
+      try {
+        const res = await fetch(webUrl.replace(/\/$/, '') + '/api/health', {
+          cache: 'no-store',
+          signal: controller.signal
+        });
+        clearTimeout(timer);
+        return res.ok;
+      } catch {
+        clearTimeout(timer);
+        return false;
+      }
+    }
+
+    async function connectServer() {
+      document.getElementById('maintenanceView').classList.add('hidden');
+      document.getElementById('loadingView').classList.remove('hidden');
+      try {
+        const res = await fetch(GIST_API_URL + '?t=' + Date.now(), { cache: 'no-store' });
+        if (!res.ok) return showMaintenance();
+        const data = await res.json();
+        const raw = data?.files?.['server-url.json']?.content;
+        if (!raw) return showMaintenance();
+        const cfg = JSON.parse(raw);
+        const webUrl = cfg?.webUrl;
+        if (!webUrl) return showMaintenance(cfg?.updatedAt);
+
+        const alive = await checkHealth(webUrl);
+        if (alive) {
+          window.location.replace(webUrl);
+        } else {
+          showMaintenance(cfg?.updatedAt);
+        }
+      } catch {
+        showMaintenance();
+      }
+    }
+
+    connectServer();
+  </script>
+<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a6525feba8cad7cd',t:'MTc5NjQ2NjYxOA=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a6525feba8cad7cd',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script><script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.11.0","token":"1954b47c125f43f8b4338b3c4f804e4f","spa":2}' crossorigin="anonymous"></script>
+</body>
+</html>
